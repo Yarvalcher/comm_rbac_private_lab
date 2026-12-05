@@ -1,6 +1,6 @@
-# RBAC design (draft)
+# RBAC design
 
-Lesson 1.3. Nothing here exists in Snowflake yet; Terraform creates it in Phase 2. Role and object names are suggestions. If you rename one, update the diagram and tables together.
+Designed in lesson 1.3 and built in lessons 2.3 to 2.6: the roles, warehouse, database, schemas, ownership and service users exist. Not built yet: the mart tables (so the `SELECT` grant on `AGG_ORDERS_GEO` is still pending) and the row access, masking and aggregation policies. If you rename a role or object, update the code, the diagram and the tables together.
 
 See [data_schema.md](data_schema.md) for the objects the roles reach.
 
@@ -45,7 +45,7 @@ SYSADMIN
 | `AR_SAMPLE_DATA_READ` | `IMPORTED PRIVILEGES` on `SNOWFLAKE_SAMPLE_DATA` |
 | `AR_MARTS_READ` | `USAGE` on `ANALYTICS` and `ANALYTICS.MARTS`; `SELECT` on current and future tables and views in `MARTS` |
 | `AR_MARTS_AGG_READ` | `USAGE` on `ANALYTICS` and `ANALYTICS.MARTS`; `SELECT` on `AGG_ORDERS_GEO` only. No grant on `FCT_ORDERS`, `DIM_CUSTOMER` or any other table |
-| `AR_GOVERNANCE_APPLY` | `USAGE` on `ANALYTICS.GOVERNANCE`; create and apply row access, masking and aggregation policies on `MARTS` tables |
+| `AR_GOVERNANCE_APPLY` | `USAGE` on `ANALYTICS.GOVERNANCE`; create and apply row access, masking and aggregation policies on `MARTS` tables. The `APPLY` privileges exist only at account level and are granted by `bootstrap/02_after_apply.sql` |
 | `AR_WH_USE` | `USAGE` on the lab warehouse (`XSMALL`, 60-second auto-suspend) |
 
 ## Functional roles
@@ -73,7 +73,7 @@ All functional roles except `TF_ADMIN` are created by Terraform and granted to `
 | `SVC_TERRAFORM` | `TF_ADMIN` | By hand, lesson 1.4 | Key pair; SQL committed as `bootstrap/00_terraform_user.sql` |
 | `SVC_DBT` | `TRANSFORMER` | Terraform, lesson 2.6 | Key pair |
 | `SVC_RAP_DEPLOYER` | `RAP_ADMIN` | Terraform, lesson 2.6 | Key pair |
-| `SVC_AGENT_CALLER` | one analyst role | Terraform or by hand, lesson 2.6 | Calls the agent with `X-Snowflake-Role` set to `ANALYST_EU` or `ANALYST_US` (lesson 5.4), so it must be granted both |
+| `SVC_AGENT_CALLER` | `ANALYST_EU` | By hand, lesson 2.6: `bootstrap/04_agent_caller.sql` | `TYPE = SERVICE_AGENT`, default role `ANALYST_EU`. Calls the agent with `X-Snowflake-Role` set to `ANALYST_EU` or `ANALYST_US` (lesson 5.4), so it must be granted both |
 
 ## What each role reaches
 
@@ -129,7 +129,12 @@ In TPC-H a nation is a country, so "nation" and "country" are the same level her
 
 - Does `GLOBAL_LEADER` also need `AGG_ORDERS_GEO` by segment, or strictly region and nation?
 
-- Does `TF_ADMIN` need `MANAGE GRANTS`? It is powerful; Terraform may need it only for ownership grants (lesson 2.5). Grant the least that works and log what was needed.
-- Is `TYPE = SERVICE_AGENT` settable for `SVC_AGENT_CALLER` through the provider? If not, create that one by hand (lesson 2.6).
+- `SVC_AGENT_CALLER` has default secondary roles `ALL`. Check what that means for row access policies before phase 6.
+
 - Should `PII_READER` be granted directly to people, or only combined with an analyst role?
 - Where do policy objects live (`ANALYTICS.GOVERNANCE` or elsewhere)?
+
+## Answered
+
+- **Does `TF_ADMIN` need `MANAGE GRANTS`?** Yes. Applies failed without it (lesson 2.4).
+- **Can the provider create `SVC_AGENT_CALLER` as `TYPE = SERVICE_AGENT`?** Version 2.23.0 has no resource for it, so it is created by hand (lesson 2.6).

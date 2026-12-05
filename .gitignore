@@ -234,3 +234,4 @@ docs/learning_plan/
 
 # Terraform backend settings (bucket name, CLI profile)
 backend.hcl
+tfplan
