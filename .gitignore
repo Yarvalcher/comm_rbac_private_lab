@@ -231,3 +231,6 @@ docs/learning_plan/
 .terraform/
 *.tfstate
 *.tfstate.*
+
+# Terraform backend settings (bucket name, CLI profile)
+backend.hcl
