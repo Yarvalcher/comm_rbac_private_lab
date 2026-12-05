@@ -7,7 +7,13 @@ resource "snowflake_warehouse" "lab" {
 
   # Serverless billing; resource monitors don't cap it.
   enable_query_acceleration = "false"
+
+    # Attached by hand as ACCOUNTADMIN; Terraform must not remove it.
+  lifecycle {
+    ignore_changes = [resource_monitor]
+  }
 }
+
 
 resource "snowflake_database" "analytics" {
   name = "ANALYTICS"
