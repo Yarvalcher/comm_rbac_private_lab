@@ -7,7 +7,7 @@ See [data_schema.md](data_schema.md) for the objects the roles reach.
 ## Principles
 
 - **Access roles** hold object privileges on one set of objects. No users or jobs are granted to them directly.
-- **Functional roles** map to a job (analyst, dbt, deployer). They inherit access roles and carry no object privileges of their own, except ownership where noted.
+- **Functional roles** map to a job (analyst, dbt, deployer). They inherit access roles and carry no object privileges of their own, except ownership and the grants noted below.
 - **System roles** (`SYSADMIN`) sit on top. The top functional roles are granted to `SYSADMIN`, so it can see everything it manages. `ACCOUNTADMIN` is used only when a step needs it, such as the resource monitor in 1.5.
 - **Service users** (`TYPE = SERVICE`) log in with a key pair and one default functional role each.
 - **Row-level access by region or country is not done with roles.** One policy per table filters rows, and an entitlements mapping says which role sees which regions. See [data_schema.md](data_schema.md#where-policies-attach).
@@ -33,8 +33,9 @@ SYSADMIN
  ├── RAP_ADMIN ────────────┬── AR_MARTS_READ
  │                         ├── AR_GOVERNANCE_APPLY
  │                         └── AR_WH_USE
- └── TF_ADMIN              (created by hand in 1.4; creates roles,
-                            databases, warehouses and grants)
+ └── TF_ADMIN ───────────── TRANSFORMER
+      (created by hand in 1.4; creates roles, databases, warehouses
+       and grants; inherits TRANSFORMER from lesson 2.5)
 ```
 
 ## Access roles
@@ -51,7 +52,7 @@ SYSADMIN
 
 | Role | Job | Inherits | Also holds |
 |------|-----|----------|------------|
-| `TRANSFORMER` | dbt builds | `AR_SAMPLE_DATA_READ`, `AR_WH_USE` | Ownership of `ANALYTICS.STAGING` and `ANALYTICS.MARTS` (lesson 2.5) |
+| `TRANSFORMER` | dbt builds | `AR_SAMPLE_DATA_READ`, `AR_WH_USE` | Ownership of `ANALYTICS.STAGING` and `ANALYTICS.MARTS`; `USAGE` on `ANALYTICS` (lesson 2.5) |
 | `ANALYST_EU` | Europe analyst | `AR_MARTS_READ`, `AR_WH_USE` | — |
 | `ANALYST_US` | America analyst | `AR_MARTS_READ`, `AR_WH_USE` | — |
 | `ANALYST_GLOBAL` | All regions | `AR_MARTS_READ`, `AR_WH_USE` | — |
@@ -61,7 +62,7 @@ SYSADMIN
 | `BRAND_TEAM_GLOBAL` | Brand team, all regions. Same masking | `AR_MARTS_READ`, `AR_WH_USE` | — |
 | `GLOBAL_LEADER` | Executive view: aggregated numbers by region and nation only | `AR_MARTS_AGG_READ`, `AR_WH_USE` | — |
 | `RAP_ADMIN` | Deploys policies from YAML | `AR_MARTS_READ`, `AR_GOVERNANCE_APPLY`, `AR_WH_USE` | — |
-| `TF_ADMIN` | Terraform | (see below) | `CREATE ROLE`, `CREATE DATABASE`, `CREATE WAREHOUSE`, grant privileges Terraform needs |
+| `TF_ADMIN` | Terraform | `TRANSFORMER` (lesson 2.5), so Terraform can still manage the schemas it handed over | `CREATE ROLE`, `CREATE DATABASE`, `CREATE WAREHOUSE`, `CREATE USER`, `MANAGE GRANTS` |
 
 All functional roles except `TF_ADMIN` are created by Terraform and granted to `SYSADMIN`.
 
@@ -90,8 +91,10 @@ This is the lesson 1.3 proof: for any role, which objects, through which grant.
 | `BRAND_TEAM_GLOBAL` | no | no | read, via `AR_MARTS_READ`; all rows; `CUSTOMER_NAME` masked | no | via `AR_WH_USE` |
 | `GLOBAL_LEADER` | no | no | `AGG_ORDERS_GEO` only, via `AR_MARTS_AGG_READ`; aggregation policy applies | no | via `AR_WH_USE` |
 | `RAP_ADMIN` | no | no | read, plus apply policies | create and apply, via `AR_GOVERNANCE_APPLY` | via `AR_WH_USE` |
-| `TF_ADMIN` | no | no | no | no | creates it |
+| `TF_ADMIN` | read, via `TRANSFORMER` | owns, via `TRANSFORMER` | owns, via `TRANSFORMER` | no | creates it; also uses it via `TRANSFORMER` |
 | `SYSADMIN` | via its functional roles | via its functional roles | via its functional roles | via `RAP_ADMIN` | via its functional roles |
+
+`TF_ADMIN` can reach data: it inherits `TRANSFORMER`, and `MANAGE GRANTS` would let it grant itself more. Protect the `SVC_TERRAFORM` private key accordingly.
 
 Note that `TRANSFORMER`, as owner of the marts, sees masked data by default (lesson 6.5), and the aggregation policy for it uses `NO_AGGREGATION_CONSTRAINT()` (lesson 6.8).
 
