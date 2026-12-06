@@ -2,10 +2,14 @@ name: terraform
 
 on:
   pull_request:
-    paths: ["terraform/**"]
+    paths:
+      - "terraform/**"
+      - ".github/workflows/terraform.yml"
   push:
     branches: [prod]
-    paths: ["terraform/**"]
+    paths:
+      - "terraform/**"
+      - ".github/workflows/terraform.yml"
 
 permissions:
   id-token: write   # lets the job ask GitHub for an OIDC token
