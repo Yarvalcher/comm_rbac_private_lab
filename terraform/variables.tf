@@ -8,8 +8,8 @@ variable "account_name" {
   description = "Snowflake account name (the part after the hyphen)"
 }
 
-variable "private_key_path" {
+variable "private_key" {
   type        = string
-  description = "Path to the SVC_TERRAFORM private key (.p8). Never commit the key."
+  description = "SVC_TERRAFORM private key (.p8) as a text in the github secrets. Never commit the key."
   sensitive   = true
 }
