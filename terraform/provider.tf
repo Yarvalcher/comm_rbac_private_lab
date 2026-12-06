@@ -4,5 +4,5 @@ provider "snowflake" {
   user              = "SVC_TERRAFORM"
   role              = "TF_ADMIN"
   authenticator     = "SNOWFLAKE_JWT"
-  private_key       = file(var.private_key_path)
+  private_key       = var.private_key
 }

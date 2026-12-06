@@ -1,0 +1,37 @@
+name: terraform
+
+on:
+  pull_request:
+    paths: ["terraform/**"]
+  push:
+    branches: [prod]
+    paths: ["terraform/**"]
+
+permissions:
+  id-token: write   # lets the job ask GitHub for an OIDC token
+  contents: read
+
+env:
+  TF_VAR_organization_name:  ${{ secrets.SNOW_ORGANIZATION_NAME }}
+  TF_VAR_account_name:       ${{ secrets.SNOW_ACCOUNT_NAME }}
+  TF_VAR_private_key:        ${{ secrets.TERRAFORM_PR_KEY }}
+  TF_VAR_service_public_keys: '{"SVC_DBT":"${{ secrets.SPK_SVC_DBT }}","SVC_RAP_DEPLOYER":"${{ secrets.SPK_SVC_RAP_DEPLOYER }}"}'
+
+jobs:
+  plan:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN_S3 }}
+          aws-region: eu-north-1
+      - run: terraform init -backend-config="bucket=${{ secrets.AWS_S3_BUCKET }}"
+      - run: terraform fmt -check
+      - run: terraform validate
+      - run: terraform plan -no-color
